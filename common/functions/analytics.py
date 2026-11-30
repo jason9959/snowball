@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
-from common.metrics import mdd_recovery_days, sharpe_ratio, sortino_ratio
+from common.metrics import calmar_ratio, mdd_recovery_days, sharpe_ratio, sortino_ratio
 
 
 @dataclass
@@ -71,22 +71,36 @@ def comparison(tickers: list[str], start: dt.date, end: dt.date) -> ToolResult:
         daily = clean.pct_change().dropna()
         drawdown = clean / clean.cummax() - 1
         years = max((clean.index[-1] - clean.index[0]).days / 365.2425, 1 / 365.2425)
+        recovery = mdd_recovery_days(clean)
         rows.append({
             "종목": ticker,
             "기간 수익률(%)": (clean.iloc[-1] / clean.iloc[0] - 1) * 100,
             "연환산 수익률(%)": ((clean.iloc[-1] / clean.iloc[0]) ** (1 / years) - 1) * 100,
+            "일평균 수익률(%)": daily.mean() * 100,
+            "일 수익률 분산(%²)": daily.mul(100).var(ddof=1),
+            "일 수익률 표준편차(%)": daily.std(ddof=1) * 100,
             "연 변동성(%)": daily.std() * np.sqrt(252) * 100,
             "MDD(%)": drawdown.min() * 100,
+            "MDD 회복기간(일)": recovery,
+            "샤프지수": sharpe_ratio(daily),
+            "소르티노지수": sortino_ratio(daily),
+            "칼마지수": calmar_ratio(clean),
         })
     table = pd.DataFrame(rows).round(2)
     return ToolResult(
-        "상대 수익률 비교", {},
+        "상대 수익률 비교", {
+            "실제 분석기간": f"{frame.index[0].date()} ~ {frame.index[-1].date()}",
+            "비교 종목": f"{len(frame.columns)}개",
+            "기준값": "100",
+        },
         {str(column): normalized[column].dropna() for column in normalized}, table,
     )
 
 
 def periodic(ticker: str, start: dt.date, end: dt.date, frequency: str) -> ToolResult:
     series = prices([ticker], start, end).iloc[:, 0].dropna()
+    if len(series) < 2:
+        raise ValueError("수익률을 계산할 가격 데이터가 충분하지 않습니다.")
     rows = []
     grouped: dict[tuple[int, str], list[tuple[pd.Timestamp, float]]] = {}
     for date, value in series.items():
@@ -112,14 +126,33 @@ def periodic(ticker: str, start: dt.date, end: dt.date, frequency: str) -> ToolR
     daily = series.pct_change().dropna()
     drawdown = series / series.cummax() - 1
     years = max((series.index[-1] - series.index[0]).days / 365.2425, 1 / 365.2425)
+    recovery = mdd_recovery_days(series)
+    sharpe = sharpe_ratio(daily)
+    sortino = sortino_ratio(daily)
+    calmar = calmar_ratio(series)
+    period_variance = table["수익률"].var(ddof=1)
+    period_std = table["수익률"].std(ddof=1)
     metrics = {
+        "종목": ticker.upper(),
+        "집계 주기": frequency,
+        "실제 분석기간": f"{series.index[0].date()} ~ {series.index[-1].date()}",
+        "구간 수": f"{len(table):,}개",
         "전체 수익률": f"{(series.iloc[-1] / series.iloc[0] - 1) * 100:.2f}%",
         "연환산 수익률": f"{((series.iloc[-1] / series.iloc[0]) ** (1 / years) - 1) * 100:.2f}%",
         "연환산 변동성": f"{daily.std(ddof=1) * np.sqrt(252) * 100:.2f}%",
         "최대 낙폭": f"{drawdown.min() * 100:.2f}%",
-        "평균": f"{table['수익률'].mean():.2f}%",
-        "중앙값": f"{table['수익률'].median():.2f}%",
-        "상승 비율": f"{(result > 0).mean() * 100:.1f}%",
+        "MDD 회복기간": "미회복" if pd.isna(recovery) else f"{recovery:.0f}일",
+        "샤프지수": f"{sharpe:.2f}" if np.isfinite(sharpe) else "-",
+        "소르티노지수": f"{sortino:.2f}" if np.isfinite(sortino) else "-",
+        "칼마지수": f"{calmar:.2f}" if np.isfinite(calmar) else "-",
+        "주기 평균 수익률": f"{table['수익률'].mean():.2f}%",
+        "주기 중앙값 수익률": f"{table['수익률'].median():.2f}%",
+        "주기 수익률 분산(%²)": f"{period_variance:.4f}" if np.isfinite(period_variance) else "-",
+        "주기 수익률 표준편차": f"{period_std:.2f}%" if np.isfinite(period_std) else "-",
+        "상승 확률": f"{(result > 0).mean() * 100:.1f}%",
+        "하락·보합 확률": f"{(result <= 0).mean() * 100:.1f}%",
+        "최고 구간": f"{table['수익률'].max():.2f}%",
+        "최저 구간": f"{table['수익률'].min():.2f}%",
     }
     indexed = series / series.iloc[0] * 100
     return ToolResult("주기별 수익률 분석", metrics, {f"{ticker.upper()} · 시작값 100": indexed}, table)

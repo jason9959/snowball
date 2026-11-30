@@ -38,9 +38,19 @@ class FunctionsAnalyticsTests(unittest.TestCase):
             compared = comparison(["SPY", "IEF"], self.start, self.end)
             periodic_result = periodic("SPY", self.start, self.end, "반기")
         self.assertEqual(list(compared.table["종목"]), ["SPY", "IEF"])
-        self.assertEqual(compared.metrics, {})
+        self.assertEqual(compared.metrics["비교 종목"], "2개")
+        self.assertIn("실제 분석기간", compared.metrics)
+        self.assertIn("일평균 수익률(%)", compared.table)
+        self.assertIn("일 수익률 분산(%²)", compared.table)
+        self.assertIn("일 수익률 표준편차(%)", compared.table)
+        self.assertIn("MDD 회복기간(일)", compared.table)
+        self.assertIn("샤프지수", compared.table)
         self.assertIn("SPY · 시작값 100", periodic_result.series)
         self.assertFalse(periodic_result.table.empty)
+        self.assertIn("주기 평균 수익률", periodic_result.metrics)
+        self.assertIn("주기 수익률 분산(%²)", periodic_result.metrics)
+        self.assertIn("주기 수익률 표준편차", periodic_result.metrics)
+        self.assertIn("상승 확률", periodic_result.metrics)
 
     def test_comparison_rejects_partially_missing_tickers(self):
         with patch(

@@ -190,6 +190,12 @@ def deserialize_tool_result(payload: dict) -> ToolResult:
 
 
 def render_tool_result(result: ToolResult) -> None:
+    # Functions 1 and 2 retain their richer legacy reports while all other
+    # analyses continue to use the shared fallback below.
+    from common.functions.analysis_results import render_specialized_result
+
+    if render_specialized_result(result):
+        return
     ui.label(result.title).classes("section-title")
     if result.metrics:
         with ui.grid().classes("result-metric-grid w-full gap-3"):
