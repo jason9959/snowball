@@ -40,20 +40,28 @@ def _line_chart(
     series: dict[str, pd.Series], *, baseline: float | None = None,
     percent_axis: bool = False,
 ) -> dict:
-    categories = sorted({
-        str(pd.Timestamp(index).date())
-        for values in series.values()
-        for index in pd.Series(values).dropna().index
-    })
-    output = []
+    normalized: dict[str, pd.Series] = {}
     for name, raw in series.items():
         clean = pd.to_numeric(pd.Series(raw), errors="coerce").dropna()
         if len(clean) > 1000:
             positions = np.linspace(0, len(clean) - 1, 1000).astype(int)
             clean = clean.iloc[np.unique(positions)]
+        normalized[str(name)] = clean
+
+    # Build the axis from the same down-sampled observations used by the chart.
+    # Keeping the full axis while reducing only values inserts nulls between
+    # virtually every point, which makes long-period lines appear empty.
+    categories = sorted({
+        str(pd.Timestamp(index).date())
+        for values in normalized.values()
+        for index in values.index
+    })
+    output = []
+    for name, clean in normalized.items():
         mapped = {str(pd.Timestamp(index).date()): round(float(value), 5) for index, value in clean.items()}
         item = {
             "name": str(name), "type": "line", "showSymbol": False,
+            "connectNulls": True,
             "data": [mapped.get(day) for day in categories],
         }
         if baseline is not None and not output:

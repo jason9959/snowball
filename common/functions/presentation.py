@@ -139,6 +139,7 @@ def _chart_options(series: dict[str, pd.Series], *, percent_axis: bool = False) 
         }
         output.append({
             "name": label(name), "type": "line", "showSymbol": False,
+            "connectNulls": True,
             "data": [values.get(item) for item in categories],
             "areaStyle": {"opacity": .08} if percent_axis else None,
         })

@@ -13,7 +13,14 @@ if "yfinance" not in sys.modules:
     except ModuleNotFoundError:
         sys.modules["yfinance"] = types.SimpleNamespace(download=None)
 
+if "nicegui" not in sys.modules:
+    try:
+        __import__("nicegui")
+    except ModuleNotFoundError:
+        sys.modules["nicegui"] = types.SimpleNamespace(ui=types.SimpleNamespace())
+
 from common.functions.analytics import allocation_sweep, comparison, monte_carlo, periodic, static_portfolio
+from common.functions.analysis_results import _drawdowns, _line_chart
 from common.functions.metric_help import metric_help
 
 
@@ -68,6 +75,26 @@ class FunctionsAnalyticsTests(unittest.TestCase):
         self.assertIn("제곱 단위", metric_help("주기 수익률 분산(%²)"))
         self.assertIn("연간 기준", metric_help("연환산 변동성"))
         self.assertIn("고점", metric_help("MDD 회복기간"))
+
+    def test_long_price_and_drawdown_charts_keep_visible_connected_lines(self):
+        dates = pd.bdate_range("2020-01-02", periods=1300)
+        price = pd.Series(np.linspace(100, 160, len(dates)), index=dates)
+        price.iloc[700:760] = np.linspace(135, 105, 60)
+
+        price_options = _line_chart({"SPY": price}, baseline=100)
+        self.assertLessEqual(len(price_options["xAxis"]["data"]), 1000)
+        self.assertEqual(
+            len(price_options["series"][0]["data"]),
+            len(price_options["xAxis"]["data"]),
+        )
+        self.assertTrue(price_options["series"][0]["connectNulls"])
+        self.assertGreater(sum(value is not None for value in price_options["series"][0]["data"]), 900)
+
+        drawdowns = _drawdowns({"SPY": price})
+        mdd_options = _line_chart(drawdowns, percent_axis=True)
+        self.assertTrue(mdd_options["series"])
+        self.assertLess(min(mdd_options["series"][0]["data"]), 0)
+        self.assertTrue(mdd_options["series"][0]["connectNulls"])
 
     def test_static_portfolio_supports_contributions(self):
         with patch("common.functions.analytics.prices", side_effect=self._prices):
