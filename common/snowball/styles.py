@@ -108,6 +108,45 @@ APP_CSS = r"""
     .snapshot-code { max-height: 420px; overflow: auto; border-radius: 12px; }
     .control-grow { min-width: 180px; flex: 1; }
     .result-metric-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important; }
+    .analysis-metric-grid {
+      display: grid !important;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)) !important;
+      grid-auto-rows: 1fr;
+      gap: 12px;
+      align-items: stretch;
+    }
+    .analysis-metric-card {
+      min-width: 0;
+      min-height: 96px;
+      height: 100%;
+      padding: 15px 16px;
+      gap: 7px;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: flex-start !important;
+      justify-content: center !important;
+      border-radius: 16px;
+      border: 1px solid #e8ebf2;
+      box-shadow: none;
+    }
+    .analysis-metric-label {
+      width: 100%;
+      color: #4f5868;
+      font-size: .88rem;
+      font-weight: 800;
+      line-height: 1.35;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .analysis-metric-value {
+      width: 100%;
+      color: #20242d;
+      font-size: 1.08rem;
+      font-weight: 600;
+      line-height: 1.4;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
     .monthly-heatmap { height: 510px; }
     .monthly-distribution { height: 340px; }
     .split-heatmap-scroll { overscroll-behavior-x: contain;
@@ -137,6 +176,13 @@ APP_CSS = r"""
       .result-tab-content { padding: 10px; min-height: 360px; }
       .currency-metric-grid { grid-template-columns: 1fr !important; }
       .result-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+      .analysis-metric-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px;
+      }
+      .analysis-metric-card { min-height: 90px; padding: 12px; }
+      .analysis-metric-label { font-size: .82rem; }
+      .analysis-metric-value { font-size: .98rem; }
       .monthly-heatmap { height: 480px; }
       .monthly-distribution { height: 330px; }
       .rebalance-summary { grid-template-columns: 1fr !important; }

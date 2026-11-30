@@ -17,12 +17,11 @@ from common.snowball.serialization import dataframe_records
 
 
 def _metric_grid(metrics: dict[str, str]) -> None:
-    with ui.grid().classes("result-metric-grid w-full gap-3"):
+    with ui.grid().classes("analysis-metric-grid w-full"):
         for name, value in metrics.items():
-            with ui.card().classes("metric-card"):
-                with ui.row().classes("metric-row items-center justify-between no-wrap"):
-                    ui.label(str(name)).classes("metric-label")
-                    ui.label(str(value)).classes("metric-value")
+            with ui.card().classes("analysis-metric-card"):
+                ui.label(str(name)).classes("analysis-metric-label")
+                ui.label(str(value)).classes("analysis-metric-value")
 
 
 def _line_chart(
