@@ -14,6 +14,7 @@ if "yfinance" not in sys.modules:
         sys.modules["yfinance"] = types.SimpleNamespace(download=None)
 
 from common.functions.analytics import allocation_sweep, comparison, monte_carlo, periodic, static_portfolio
+from common.functions.metric_help import metric_help
 
 
 class FunctionsAnalyticsTests(unittest.TestCase):
@@ -59,6 +60,14 @@ class FunctionsAnalyticsTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(ValueError, "IEF"):
                 comparison(["SPY", "IEF"], self.start, self.end)
+
+    def test_metric_help_is_limited_to_non_obvious_metrics(self):
+        self.assertIsNone(metric_help("종목"))
+        self.assertIsNone(metric_help("평균"))
+        self.assertIn("하락 변동성", metric_help("소르티노지수"))
+        self.assertIn("제곱 단위", metric_help("주기 수익률 분산(%²)"))
+        self.assertIn("연간 기준", metric_help("연환산 변동성"))
+        self.assertIn("고점", metric_help("MDD 회복기간"))
 
     def test_static_portfolio_supports_contributions(self):
         with patch("common.functions.analytics.prices", side_effect=self._prices):

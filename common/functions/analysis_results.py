@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 from nicegui import ui
 
+from common.functions.metric_help import metric_help
 from common.snowball.serialization import dataframe_records
 
 
@@ -20,7 +21,18 @@ def _metric_grid(metrics: dict[str, str]) -> None:
     with ui.grid().classes("analysis-metric-grid w-full"):
         for name, value in metrics.items():
             with ui.card().classes("analysis-metric-card"):
-                ui.label(str(name)).classes("analysis-metric-label")
+                with ui.row().classes("analysis-metric-heading items-center no-wrap"):
+                    ui.label(str(name)).classes("analysis-metric-label")
+                    explanation = metric_help(name)
+                    if explanation:
+                        with ui.button(icon="info_outline").props(
+                            "flat round dense size=sm aria-label='지표 설명'"
+                        ).classes("analysis-metric-help"):
+                            with ui.menu().props(
+                                'anchor="bottom right" self="top right"'
+                            ).classes("analysis-metric-popover"):
+                                ui.label(str(name)).classes("analysis-metric-popover-title")
+                                ui.label(explanation).classes("analysis-metric-popover-copy")
                 ui.label(str(value)).classes("analysis-metric-value")
 
 

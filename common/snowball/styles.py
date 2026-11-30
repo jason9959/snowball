@@ -130,13 +130,43 @@ APP_CSS = r"""
       box-shadow: none;
     }
     .analysis-metric-label {
-      width: 100%;
       color: #4f5868;
       font-size: .88rem;
       font-weight: 800;
       line-height: 1.35;
       word-break: keep-all;
       overflow-wrap: anywhere;
+    }
+    .analysis-metric-heading { width: 100%; min-width: 0; gap: 3px; }
+    .analysis-metric-heading .analysis-metric-label { min-width: 0; flex: 1 1 auto; }
+    .analysis-metric-help {
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      min-height: 28px !important;
+      color: #687080;
+    }
+    .analysis-metric-help .q-icon { font-size: 18px; }
+    .analysis-metric-popover {
+      width: min(320px, calc(100vw - 32px));
+      max-width: 320px;
+      padding: 14px 15px;
+      border: 1px solid #e3e7ef;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(32,47,79,.14);
+    }
+    .analysis-metric-popover-title {
+      color: #20242d;
+      font-size: .92rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .analysis-metric-popover-copy {
+      color: #535d6d;
+      font-size: .84rem;
+      line-height: 1.55;
+      white-space: normal;
+      word-break: keep-all;
     }
     .analysis-metric-value {
       width: 100%;
