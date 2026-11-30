@@ -221,16 +221,28 @@ def _periodic_png(result) -> bytes:
     height = max(12.0, 8.0 + len(pivot) * .3)
     figure, axes = plt.subplots(3, 1, figsize=(13, height), dpi=150, gridspec_kw={"height_ratios": [2.5, 1.8, max(1.8, len(pivot) * .22)]})
     name, indexed = next(iter(result.series.items()))
+    ticker_name = str(name).split(" · ", 1)[0]
     axes[0].plot(indexed.index, indexed, color="#3182F6", linewidth=2)
     axes[0].axhline(100, color="#8B95A1", linestyle="--", linewidth=1)
-    axes[0].set_title(name, loc="left")
+    axes[0].set_title(f"{ticker_name} (base 100)", loc="left")
     axes[0].grid(alpha=.2)
     centers = (edges[:-1] + edges[1:]) / 2
     axes[1].bar(centers, counts, width=.9, color=["#F04452" if center < 0 else "#16A34A" for center in centers])
     axes[1].axvline(0, color="#191F28", linewidth=1)
     axes[1].set_title("Periodic return distribution", loc="left")
     image = axes[2].imshow(pivot.to_numpy(dtype=float), cmap="RdYlGn", aspect="auto")
-    axes[2].set_xticks(np.arange(len(pivot.columns)), labels=pivot.columns)
+    period_labels = {
+        **{f"{month}월": label for month, label in enumerate(
+            ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+             "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        ) if month},
+        "1분기": "Q1", "2분기": "Q2", "3분기": "Q3", "4분기": "Q4",
+        "상반기": "H1", "하반기": "H2", "연간": "Year",
+    }
+    axes[2].set_xticks(
+        np.arange(len(pivot.columns)),
+        labels=[period_labels.get(str(column), str(column)) for column in pivot.columns],
+    )
     axes[2].set_yticks(np.arange(len(pivot.index)), labels=pivot.index)
     axes[2].set_title("Year x period return (%)", loc="left")
     for row in range(len(pivot.index)):

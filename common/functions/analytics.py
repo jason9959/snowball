@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -26,6 +27,10 @@ def prices(tickers: list[str], start: dt.date, end: dt.date, *, field: str = "Ad
     clean = list(dict.fromkeys(t.strip().upper() for t in tickers if t.strip()))
     if not clean:
         raise ValueError("종목을 한 개 이상 입력해 주세요.")
+    if os.getenv("SNOWBALL_SMOKE_FIXTURES") == "1":
+        from common.snowball.smoke_fixtures import fixture_prices
+
+        return fixture_prices(clean, start, end)
     raw = yf.download(
         clean,
         start=(pd.Timestamp(start) - pd.Timedelta(days=7)).date().isoformat(),

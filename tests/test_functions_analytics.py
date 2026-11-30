@@ -1,4 +1,5 @@
 import datetime as dt
+import os
 import sys
 import types
 import unittest
@@ -19,7 +20,7 @@ if "nicegui" not in sys.modules:
     except ModuleNotFoundError:
         sys.modules["nicegui"] = types.SimpleNamespace(ui=types.SimpleNamespace())
 
-from common.functions.analytics import allocation_sweep, comparison, monte_carlo, periodic, static_portfolio
+from common.functions.analytics import allocation_sweep, comparison, monte_carlo, periodic, prices, static_portfolio
 from common.functions.analysis_results import _drawdowns, _line_chart
 from common.functions.metric_help import metric_help
 
@@ -75,6 +76,14 @@ class FunctionsAnalyticsTests(unittest.TestCase):
         self.assertIn("제곱 단위", metric_help("주기 수익률 분산(%²)"))
         self.assertIn("연간 기준", metric_help("연환산 변동성"))
         self.assertIn("고점", metric_help("MDD 회복기간"))
+
+    def test_browser_smoke_fixture_is_deterministic_and_contains_a_drawdown(self):
+        with patch.dict(os.environ, {"SNOWBALL_SMOKE_FIXTURES": "1"}):
+            first = prices(["SPY", "QQQ"], self.start, self.end)
+            second = prices(["SPY", "QQQ"], self.start, self.end)
+        pd.testing.assert_frame_equal(first, second)
+        self.assertEqual(list(first.columns), ["SPY", "QQQ"])
+        self.assertLess(float((first["SPY"] / first["SPY"].cummax() - 1).min()), -.05)
 
     def test_long_price_and_drawdown_charts_keep_visible_connected_lines(self):
         dates = pd.bdate_range("2020-01-02", periods=1300)

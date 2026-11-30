@@ -8,5 +8,8 @@ dist/
 build/
 *.egg-info/
 results/
+node_modules/
+test-results/
+playwright-report/
 .streamlit/secrets.toml
 *service-account*.json
