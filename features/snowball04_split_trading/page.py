@@ -35,6 +35,12 @@ from .persistence import (
     serialize_result,
 )
 from .presets import load_presets, persist_presets, restore_local_presets
+from .strategy_library import (
+    load_strategy_library,
+    persist_strategy_library,
+    restore_strategy_library,
+    strategy_record,
+)
 from .sheets import connect_spreadsheet, export_result
 
 
@@ -453,7 +459,7 @@ def _render_result_preview(result: dict, country: str) -> None:
 
 def _best_heatmap_condition(
     optimization: dict, metric: str, title: str, country: str,
-    on_save: Callable[[dict, dict], None] | None = None,
+    on_save: Callable[[dict, dict, str], None] | None = None,
 ) -> None:
     frame = optimization["table"]
     best = frame.loc[frame[metric].astype(float).idxmax()]
@@ -499,8 +505,8 @@ def _best_heatmap_condition(
                 toggle.on("click", toggle_detail)
                 if on_save is not None:
                     ui.button(
-                        "조건 비교함에 저장", icon="bookmark_add",
-                        on_click=lambda: on_save(best.to_dict(), preview_result),
+                        "다종목 전략으로 저장", icon="bookmark_add",
+                        on_click=lambda: on_save(best.to_dict(), preview_result, title),
                     ).props("outline no-caps").classes("w-full")
 
 
@@ -522,7 +528,7 @@ def _allocation_chart(optimization: dict) -> None:
 
 def _render_optimization(
     optimization: dict, country: str, symbol_label: str, mode: str,
-    on_save: Callable[[dict, dict], None] | None = None,
+    on_save: Callable[[dict, dict, str], None] | None = None,
 ) -> None:
     ui.label(f"{symbol_label} 조건 비교 결과").classes("section-title")
     ui.label(
@@ -531,6 +537,15 @@ def _render_optimization(
     ).classes("page-subtitle")
     if mode == "ratio":
         _paired_rate_chart(optimization)
+        for metric, title in (
+            ("안정구간 점수", "안정 구간 추천"),
+            ("총수익률", "총수익률"),
+            ("MDD", "MDD"),
+            ("수익률/MDD", "수익률/MDD"),
+        ):
+            _best_heatmap_condition(
+                optimization, metric, title, country, on_save,
+            )
     elif mode == "combined":
         _best_heatmap_condition(
             optimization, "안정구간 점수", "안정 구간 추천", country, on_save,
@@ -558,6 +573,15 @@ def _render_optimization(
         )
     else:
         _allocation_chart(optimization)
+        for metric, title in (
+            ("안정구간 점수", "안정 구간 추천"),
+            ("총수익률", "총수익률"),
+            ("MDD", "MDD"),
+            ("수익률/MDD", "수익률/MDD"),
+        ):
+            _best_heatmap_condition(
+                optimization, metric, title, country, on_save,
+            )
     ui.label("전체 조합 결과").classes("section-title")
     raw_table = optimization["table"].drop(columns=["순위"], errors="ignore")
     sort_columns = [
@@ -602,6 +626,7 @@ def render_split_trading_page(
     saved = stored_value if isinstance(stored_value, dict) else {}
     saved_form_version = int(saved.get("form_version", 1))
     split_presets = load_presets(preset_user_storage_key)
+    strategy_library = load_strategy_library(forced_funding_mode)
     saved_country = str(saved.get("country", "한국"))
     if saved_country not in {"한국", "미국"}:
         saved_country = "한국"
@@ -1023,9 +1048,9 @@ def render_split_trading_page(
                                 f"{index + 1}번 삭제", icon="delete", on_click=remove,
                             ).props("flat dense no-caps")
 
-        def save_comparison(
+        async def save_comparison(
             row: dict, result: dict, selected_country: str,
-            label: str, conditions: dict,
+            label: str, conditions: dict, selection: str,
         ) -> None:
             count = int(row["동시 보유 차수"])
             rate = float(row["매수·매도율"])
@@ -1045,8 +1070,27 @@ def render_split_trading_page(
             items = [saved for saved in items if saved.get("key") != item["key"]]
             items.append(item)
             app.storage.user[comparison_storage_key] = items[-8:]
+            symbol = str(symbol_select.value or "").strip().upper()
+            strategy_name, strategy = strategy_record(
+                title=selection,
+                symbol=symbol,
+                symbol_label=label,
+                country=selected_country,
+                funding_mode=forced_funding_mode,
+                slot_count=int(row["동시 보유 차수"]),
+                rate=float(row["매수·매도율"]),
+                tranche_amount=float(row["회당 매수금액"]),
+                source_period=str(conditions.get("요청 기간", "")),
+                total_return=float(row["총수익률"]),
+                mdd=float(row["MDD"]),
+                return_mdd=float(row["수익률/MDD"]),
+                stability=float(row.get("안정구간 점수", 0)),
+            )
+            strategy_library[strategy_name] = strategy
+            await persist_strategy_library(strategy_library, forced_funding_mode)
             render_comparison_box()
-            ui.notify("조건 비교함에 저장했습니다.", type="positive")
+            target = "6번" if forced_funding_mode == "limited" else "7번"
+            ui.notify(f"{target}에서 사용할 전략으로 저장했습니다.", type="positive")
 
         def show_output(
             result: dict | None,
@@ -1066,8 +1110,8 @@ def render_split_trading_page(
                 elif optimization is not None:
                     _render_optimization(
                         optimization, selected_country, label, selected_test_mode,
-                        lambda row, winner: save_comparison(
-                            row, winner, selected_country, label, conditions,
+                        lambda row, winner, selection: save_comparison(
+                            row, winner, selected_country, label, conditions, selection,
                         ),
                     )
                 if optimization is None and result is not None:
@@ -1323,6 +1367,14 @@ def render_split_trading_page(
         update_dynamic_controls()
         render_comparison_box()
         ui.timer(.2, restore_presets_from_browser, once=True)
+
+        async def restore_strategy_records() -> None:
+            try:
+                await restore_strategy_library(strategy_library, forced_funding_mode)
+            except Exception:
+                return
+
+        ui.timer(.25, restore_strategy_records, once=True)
         saved_output = app.storage.user.get(last_result_storage_key)
         if isinstance(saved_output, dict) and saved_output.get("version") == 1:
             try:

@@ -11,6 +11,10 @@ from features.snowball06_multi_split_trading.persistence import (
     deserialize_multi_result,
     serialize_multi_result,
 )
+from features.snowball04_split_trading.strategy_library import (
+    merge_strategy_record,
+    strategy_record,
+)
 
 
 def series(values: list[float]) -> pd.Series:
@@ -133,6 +137,40 @@ class MultiSplitTradingTests(unittest.TestCase):
         self.assertEqual(result["recovery_started"], 1)
         self.assertEqual(result["recovery_completed"], 1)
         self.assertEqual(result["active_recoveries"], 0)
+
+    def test_limited_winner_records_fill_feature_six_rules(self) -> None:
+        title, record = strategy_record(
+            title="MDD", symbol="IONQ", symbol_label="IONQ",
+            country="미국", funding_mode="limited", slot_count=8,
+            rate=.15, tranche_amount=125, source_period="2022 ~ 2026",
+            total_return=.5, mdd=-.2, return_mdd=2.5, stability=80,
+        )
+        self.assertIn("IONQ", title)
+        symbols, rules = merge_strategy_record(
+            ["QQQ"], {"QQQ": {"symbol": "QQQ", "slots": 10, "rate": 10}},
+            record, funding_mode="limited", allocation_mode="weight",
+        )
+        self.assertEqual(symbols, ["QQQ", "IONQ"])
+        self.assertEqual(rules["IONQ"]["slots"], 8)
+        self.assertEqual(rules["IONQ"]["rate"], 15)
+        self.assertEqual(rules["QQQ"]["weight"], 50)
+        self.assertEqual(rules["IONQ"]["weight"], 50)
+
+    def test_required_winner_records_fill_feature_seven_rules_and_replace_duplicates(self) -> None:
+        _, record = strategy_record(
+            title="안정 구간 추천", symbol="IONQ", symbol_label="IONQ",
+            country="미국", funding_mode="required", slot_count=12,
+            rate=.20, tranche_amount=500, source_period="2022 ~ 2026",
+            total_return=.7, mdd=-.3, return_mdd=2.3, stability=85,
+        )
+        symbols, rules = merge_strategy_record(
+            ["IONQ"], {"IONQ": {"symbol": "IONQ", "slots": 5, "rate": 10}},
+            record, funding_mode="required",
+        )
+        self.assertEqual(symbols, ["IONQ"])
+        self.assertEqual(rules["IONQ"]["slots"], 12)
+        self.assertEqual(rules["IONQ"]["rate"], 20)
+        self.assertEqual(rules["IONQ"]["tranche"], 500)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,12 @@ from common.snowball.period_controls import create_period_controls
 from common.snowball.ticker_picker import TickerPicker
 from features.snowball04_split_trading.data import load_adjusted_close
 from features.snowball04_split_trading.page import _render_result
+from features.snowball04_split_trading.strategy_library import (
+    load_strategy_library,
+    merge_strategy_record,
+    persist_strategy_library,
+    restore_strategy_library,
+)
 from .engine import AssetRule, MultiSplitConfig, run_multi_split_backtest
 from .persistence import deserialize_multi_result, serialize_multi_result
 
@@ -57,7 +63,8 @@ def render_multi_split_page(
         str(item.get("symbol", "")).upper(): dict(item)
         for item in saved.get("rules", []) if isinstance(item, dict) and item.get("symbol")
     }
-    saved_symbols = list(saved_rules) or ["QQQ", "IEF"]
+    saved_symbols = list(saved_rules)
+    strategy_library = load_strategy_library(forced_funding_mode)
     state: dict[str, object] = {"rule_values": saved_rules, "rendering": False}
 
     with ui.column().classes("page-container w-full gap-4"):
@@ -77,6 +84,24 @@ def render_multi_split_page(
                 defaults=saved_symbols, max_items=10, label="포트폴리오 종목",
                 default_country=saved_country,
             )
+            source_feature = "4번" if forced_funding_mode == "limited" else "5번"
+            with ui.expansion(
+                f"{source_feature} 저장 전략 불러오기", icon="playlist_add",
+            ).classes("strategy-expansion w-full"):
+                strategy_select = ui.select(
+                    {title: title for title in sorted(strategy_library)},
+                    label="저장된 종목 전략",
+                ).props("outlined clearable options-dense").classes("w-full")
+                strategy_status = ui.label(
+                    f"{source_feature} 결과에서 저장한 전략을 종목 조건으로 추가합니다."
+                ).classes("status-text")
+                with ui.row().classes("w-full gap-2"):
+                    add_strategy_button = ui.button(
+                        "선택 전략 추가", icon="add",
+                    ).props("outline no-caps")
+                    delete_strategy_button = ui.button(
+                        "저장 전략 삭제", icon="delete",
+                    ).props("flat color=negative no-caps")
             if forced_funding_mode == "limited":
                 with ui.row().classes("backtest-field-grid w-full"):
                     initial = ui.number(
@@ -201,12 +226,74 @@ def render_multi_split_page(
                     refresh_computed_tranches()
                 state["rendering"] = False
 
+            def refresh_strategy_options(selected: str | None = None) -> None:
+                strategy_select.options = {
+                    title: title for title in sorted(strategy_library)
+                }
+                strategy_select.value = selected if selected in strategy_library else None
+                strategy_select.update()
+
+            def add_selected_strategy() -> None:
+                title = str(strategy_select.value or "")
+                if not title or title not in strategy_library:
+                    ui.notify("추가할 저장 전략을 선택해 주세요.", type="warning")
+                    return
+                record = strategy_library[title]
+                selected_country = str(record.get("country", saved_country))
+                current_symbols = picker.values()
+                if current_symbols and str(picker.country.value) != selected_country:
+                    ui.notify("한 포트폴리오에는 같은 시장의 종목만 추가할 수 있습니다.", type="warning")
+                    return
+                picker.country.value = selected_country
+                values = state["rule_values"]
+                assert isinstance(values, dict)
+                try:
+                    symbols, merged = merge_strategy_record(
+                        current_symbols, values, record,
+                        funding_mode=forced_funding_mode,
+                        allocation_mode=(
+                            str(allocation_mode.value)
+                            if allocation_mode is not None else "tranche"
+                        ),
+                    )
+                except Exception as error:
+                    ui.notify(str(error), type="negative")
+                    return
+                state["rule_values"] = merged
+                picker.set_values(symbols)
+                strategy_status.set_text(
+                    f"'{title}' 조건을 추가했습니다. 동일 종목이면 기존 조건을 교체합니다."
+                )
+
+            async def delete_selected_strategy() -> None:
+                title = str(strategy_select.value or "")
+                if not title or title not in strategy_library:
+                    ui.notify("삭제할 저장 전략을 선택해 주세요.", type="warning")
+                    return
+                strategy_library.pop(title, None)
+                await persist_strategy_library(strategy_library, forced_funding_mode)
+                refresh_strategy_options()
+                strategy_status.set_text(f"'{title}' 저장 전략을 삭제했습니다.")
+
+            async def restore_strategy_records() -> None:
+                try:
+                    restored = await restore_strategy_library(
+                        strategy_library, forced_funding_mode,
+                    )
+                except Exception:
+                    return
+                if restored:
+                    refresh_strategy_options(str(strategy_select.value or "") or None)
+
             picker.set_on_change(render_rules)
             if allocation_mode is not None:
                 allocation_mode.on_value_change(lambda _: render_rules())
             if initial is not None:
                 initial.on_value_change(lambda _: refresh_computed_tranches())
             render_rules()
+            add_strategy_button.on("click", add_selected_strategy)
+            delete_strategy_button.on("click", delete_selected_strategy)
+            ui.timer(.2, restore_strategy_records, once=True)
             run_button = ui.button("다종목 백테스트 실행", icon="play_arrow").classes("primary-action w-full")
 
         status = ui.label("종목별 조건을 확인한 뒤 실행하세요.").classes("status-text")
