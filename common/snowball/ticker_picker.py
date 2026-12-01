@@ -37,6 +37,7 @@ class TickerPicker:
         }
         self._labels = {symbol: symbol for symbol in self._symbols}
         self._search_version = 0
+        self._ignore_next_query_change = False
         self._on_change = on_change
 
         with ui.column().classes("ticker-picker w-full gap-2"):
@@ -63,6 +64,9 @@ class TickerPicker:
         self._render_list()
 
     async def _search_later(self) -> None:
+        if self._ignore_next_query_change:
+            self._ignore_next_query_change = False
+            return
         self._search_version += 1
         version = self._search_version
         query = str(self.query.value or "").strip()
@@ -94,7 +98,9 @@ class TickerPicker:
 
     def _reset_search(self) -> None:
         self._search_version += 1
-        self.query.value = ""
+        if self.query.value:
+            self._ignore_next_query_change = True
+            self.query.value = ""
         self._set_candidates({})
 
     def add_selected(self) -> None:
@@ -111,6 +117,7 @@ class TickerPicker:
         self._symbols.append(symbol)
         self._labels[symbol] = str(self.candidate.options.get(symbol, symbol))
         self._weights[symbol] = 0.0
+        self._ignore_next_query_change = True
         self.query.value = ""
         self._set_candidates({})
         self.status.set_text(f"{symbol}을 추가했습니다. ({len(self._symbols)}/{self.max_items})")

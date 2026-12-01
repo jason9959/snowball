@@ -81,11 +81,51 @@ test('unknown Functions feature shows a controlled empty state', async ({ page }
 test.describe('offline calculation and result lifecycle', () => {
   test.skip(Boolean(process.env.SMOKE_BASE_URL), 'fixed fixtures are available on the local test server only');
 
+  async function runCalculation(page, expectedTitle, timeout = 30_000) {
+    await page.getByRole('button', { name: /계산 실행/ }).click();
+    await expect(page.getByText('계산이 완료되었습니다.', { exact: true })).toBeVisible({ timeout });
+    await expect(page.getByText(expectedTitle, { exact: true }).last()).toBeVisible();
+  }
+
+  async function expectRestoredResult(page, expectedTitle) {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('직전 계산 결과를 복원했습니다.', { exact: true })).toBeVisible();
+    await expect(page.getByText(expectedTitle, { exact: true }).last()).toBeVisible();
+  }
+
+  async function addTicker(page, pickerLabel, ticker) {
+    await page.getByLabel(`${pickerLabel} 검색`).fill(ticker);
+    await expect(page.getByText('1개 후보를 찾았습니다.', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^추가$/ }).click();
+    await expect(page.getByText(new RegExp(`^${ticker}을 추가했습니다`))).toBeVisible();
+    await expect(page.locator('.ticker-list-label').filter({ hasText: ticker })).toBeVisible();
+  }
+
+  async function expectChartAndMdd(page, chartName = /^차트$/) {
+    const chartTab = page.getByRole('tab', { name: chartName });
+    const mddTab = page.getByRole('tab', { name: /^MDD/ });
+    await expect(chartTab).toBeVisible();
+    await expect(mddTab).toBeVisible();
+    await expect(page.locator('.dashboard-chart canvas, .dashboard-chart svg').first()).toBeVisible();
+    await mddTab.click();
+    await expect(mddTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.q-tab-panel:not([style*="display: none"]) .dashboard-chart canvas, .q-tab-panel:not([style*="display: none"]) .dashboard-chart svg').first()).toBeVisible();
+  }
+
+  test('relative return compares multiple selected tickers and restores the result', async ({ page }) => {
+    await page.goto('/functions/return_comparison', { waitUntil: 'domcontentloaded' });
+    await addTicker(page, '비교 종목', 'SPY');
+    await addTicker(page, '비교 종목', 'QQQ');
+    await runCalculation(page, '상대 수익률 비교');
+
+    await expect(page.getByText('2개', { exact: true })).toBeVisible();
+    await expect(page.locator('.dashboard-chart canvas, .dashboard-chart svg').first()).toBeVisible();
+    await expectRestoredResult(page, '상대 수익률 비교');
+  });
+
   test('periodic return renders price, MDD, and restores the result', async ({ page }) => {
     await page.goto('/functions/periodic_returns', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: /계산 실행/ }).click();
-    await expect(page.getByText('계산이 완료되었습니다.', { exact: true })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('주기별 수익률 분석', { exact: true }).last()).toBeVisible();
+    await runCalculation(page, '주기별 수익률 분석');
 
     const priceTab = page.getByRole('tab', { name: /가격 추이/ });
     const mddTab = page.getByRole('tab', { name: /^MDD/ });
@@ -97,9 +137,55 @@ test.describe('offline calculation and result lifecycle', () => {
     await expect(mddTab).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.q-tab-panel:not([style*="display: none"]) .dashboard-chart canvas, .q-tab-panel:not([style*="display: none"]) .dashboard-chart svg').first()).toBeVisible();
 
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('직전 계산 결과를 복원했습니다.', { exact: true })).toBeVisible();
+    await expectRestoredResult(page, '주기별 수익률 분석');
     await expect(page.getByRole('tab', { name: /가격 추이/ })).toBeVisible();
     await expect(page.getByRole('tab', { name: /^MDD/ })).toBeVisible();
   });
+
+  test('allocation sweep calculates every combination and restores its table', async ({ page }) => {
+    await page.goto('/functions/allocation_sweep', { waitUntil: 'domcontentloaded' });
+    await runCalculation(page, '비율별 리밸런싱 분석', 45_000);
+
+    await expect(page.getByText('11개', { exact: true })).toBeVisible();
+    const detailTab = page.getByRole('tab', { name: /세부내역/ });
+    await detailTab.click();
+    await expect(detailTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('columnheader', { name: 'SPY 비율', exact: true })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'IEF 비율', exact: true })).toBeVisible();
+
+    await expectRestoredResult(page, '비율별 리밸런싱 분석');
+    await expect(page.getByText('11개', { exact: true })).toBeVisible();
+  });
+
+  test('static portfolio uses weights and VOO benchmark, then restores charts', async ({ page }) => {
+    await page.goto('/functions/portfolio_backtest', { waitUntil: 'domcontentloaded' });
+    await addTicker(page, '포트폴리오 자산', 'SPY');
+    await addTicker(page, '포트폴리오 자산', 'QQQ');
+    const weights = page.getByLabel('비중(%)');
+    await weights.nth(0).fill('50');
+    await weights.nth(1).fill('50');
+    await runCalculation(page, '정적 포트폴리오', 45_000);
+
+    await expect(page.getByText('VOO', { exact: true }).last()).toBeVisible();
+    await expectChartAndMdd(page);
+    await expectRestoredResult(page, '정적 포트폴리오');
+    await expect(page.getByRole('tab', { name: /^MDD/ })).toBeVisible();
+  });
+
+  for (const [feature, expectedTitle] of [
+    ['monte_carlo_normal', '정규분포 몬테카를로'],
+    ['monte_carlo_bootstrap', 'Bootstrap 몬테카를로'],
+  ]) {
+    test(`${feature} renders simulation paths, MDD, and restores the result`, async ({ page }) => {
+      await page.goto(`/functions/${feature}`, { waitUntil: 'domcontentloaded' });
+      await page.getByLabel('시뮬레이션 수').fill('100');
+      await runCalculation(page, expectedTitle, 45_000);
+
+      await expectChartAndMdd(page);
+
+      await expectRestoredResult(page, expectedTitle);
+      await expect(page.getByRole('tab', { name: /^차트$/ })).toBeVisible();
+      await expect(page.getByRole('tab', { name: /^MDD$/ })).toBeVisible();
+    });
+  }
 });

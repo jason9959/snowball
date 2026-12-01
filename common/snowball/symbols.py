@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 
 import requests
@@ -19,6 +20,8 @@ def search_symbols(query: str, country: str, limit: int = 12) -> dict[str, str]:
     elif country == "한국" and re.fullmatch(r"\d{6}", text):
         direct_options[f"{text}.KS"] = f"{text}.KS · 코스피 코드 직접 사용"
         direct_options[f"{text}.KQ"] = f"{text}.KQ · 코스닥 코드 직접 사용"
+    if os.getenv("SNOWBALL_SMOKE_FIXTURES") == "1":
+        return dict(list(direct_options.items())[:limit])
     try:
         response = requests.get(
             "https://query2.finance.yahoo.com/v1/finance/search",
