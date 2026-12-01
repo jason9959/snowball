@@ -27,6 +27,17 @@ async def health_check() -> dict[str, str]:
 ui.add_css(APP_CSS)
 
 
+if os.getenv("SNOWBALL_SMOKE_FIXTURES") == "1":
+    @ui.page("/__smoke__/backtest-result")
+    def smoke_backtest_result_page() -> None:
+        from common.snowball.backtest_results import render_backtest_result
+        from common.snowball.smoke_fixtures import fixture_backtest_result
+
+        result, bundle = fixture_backtest_result()
+        with ui.column().classes("page-container w-full gap-4"):
+            render_backtest_result(result, bundle)
+
+
 if __name__ in {"__main__", "__mp_main__"}:
     ui.run(
         title=APP_TITLE,

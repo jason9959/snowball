@@ -91,6 +91,40 @@ test('Snowball 1 exposes BIL cash replacement for defense cash switch', async ({
 test.describe('offline calculation and result lifecycle', () => {
   test.skip(Boolean(process.env.SMOKE_BASE_URL), 'fixed fixtures are available on the local test server only');
 
+  test('Snowball results switch between return, MDD, monthly, and rebalance panels', async ({ page }) => {
+    await page.goto('/__smoke__/backtest-result', { waitUntil: 'domcontentloaded' });
+    const returnsTab = page.getByRole('tab', { name: '수익률 차트', exact: true });
+    await expect(returnsTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.dashboard-chart canvas, .dashboard-chart svg').first()).toBeVisible();
+    const mddTab = page.getByRole('tab', { name: 'MDD', exact: true });
+    await mddTab.click();
+    await expect(mddTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('MDD(최대 낙폭) 추이', { exact: true })).toBeVisible();
+    await expect(page.locator('.dashboard-chart canvas, .dashboard-chart svg').first()).toBeVisible();
+
+    const monthlyTab = page.getByRole('tab', { name: '월별 수익률', exact: true });
+    await monthlyTab.click();
+    await expect(monthlyTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('월별 수익률 분포', { exact: true })).toBeVisible();
+
+    const historyTab = page.getByRole('tab', { name: '리밸런싱', exact: true });
+    await historyTab.click();
+    await expect(historyTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('columnheader', { name: '선택된 종목', exact: true })).toBeVisible();
+
+    const decisionsTab = page.getByRole('tab', { name: '판단 원시값', exact: true });
+    await decisionsTab.click();
+    await expect(page.getByText('판단 원시값이 없습니다.', { exact: true })).toBeVisible();
+
+    const dataTab = page.getByRole('tab', { name: '데이터', exact: true });
+    await dataTab.click();
+    await expect(page.getByText('이번 실행에 사용된 데이터 버전', { exact: true })).toBeVisible();
+
+    const settingsTab = page.getByRole('tab', { name: '적용 설정', exact: true });
+    await settingsTab.click();
+    await expect(page.locator('.snapshot-code')).toContainText('fixture');
+  });
+
   async function runCalculation(page, expectedTitle, timeout = 30_000) {
     await page.getByRole('button', { name: /계산 실행/ }).click();
     await expect(page.getByText('계산이 완료되었습니다.', { exact: true })).toBeVisible({ timeout });

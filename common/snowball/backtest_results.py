@@ -183,14 +183,14 @@ def render_backtest_result(result: dict, bundle) -> None:
         }
         for column in chart.columns
     ]
-    with ui.tabs().classes("w-full dashboard-tabs") as tabs:
-        returns_tab = ui.tab("수익률 차트", icon="show_chart")
-        drawdown_tab = ui.tab("손실폭", icon="trending_down")
-        monthly_tab = ui.tab("월별 수익률", icon="calendar_month")
-        history_tab = ui.tab("리밸런싱", icon="event_repeat")
-        decisions_tab = ui.tab("판단 원시값", icon="fact_check")
-        snapshot_tab = ui.tab("데이터", icon="database")
-        settings_tab = ui.tab("적용 설정", icon="settings")
+    with ui.tabs(value="returns").classes("w-full dashboard-tabs") as tabs:
+        ui.tab("returns", label="수익률 차트", icon="show_chart")
+        ui.tab("drawdown", label="MDD", icon="trending_down")
+        ui.tab("monthly", label="월별 수익률", icon="calendar_month")
+        ui.tab("history", label="리밸런싱", icon="event_repeat")
+        ui.tab("decisions", label="판단 원시값", icon="fact_check")
+        ui.tab("snapshot", label="데이터", icon="database")
+        ui.tab("settings", label="적용 설정", icon="settings")
     content = ui.column().classes("w-full dashboard-panels result-tab-content")
 
     def render_returns() -> None:
@@ -207,6 +207,10 @@ def render_backtest_result(result: dict, bundle) -> None:
     def render_drawdown() -> None:
         with content:
             drawdown = result["drawdown"].reindex(nav.index).fillna(0.0) * 100
+            ui.label("MDD(최대 낙폭) 추이").classes("section-title")
+            ui.label(
+                "직전 최고 평가액 대비 하락률입니다. 0%에 가까울수록 손실이 회복된 상태입니다."
+            ).classes("status-text")
             ui.echart({
                 "tooltip": {"trigger": "axis"},
                 "grid": {"left": 54, "right": 24, "top": 24, "bottom": 48},
@@ -354,11 +358,10 @@ def render_backtest_result(result: dict, bundle) -> None:
         content.clear()
         renderers[name]()
 
-    for tab, name in (
-        (returns_tab, "returns"), (drawdown_tab, "drawdown"),
-        (monthly_tab, "monthly"), (history_tab, "history"),
-        (decisions_tab, "decisions"), (snapshot_tab, "snapshot"),
-        (settings_tab, "settings"),
-    ):
-        tab.on("click", lambda _, selected=name: render_selected(selected))
+    def change_tab(event) -> None:
+        selected = str(event.value)
+        if selected in renderers:
+            render_selected(selected)
+
+    tabs.on_value_change(change_tab)
     render_selected("returns")
