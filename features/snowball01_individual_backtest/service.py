@@ -22,7 +22,9 @@ def prepare_individual_prices(
     cached_download_yahoo_prices(symbols, warmup, pd.Timestamp(end_date))
     if record.domestic_execution:
         execution_us = tuple(dict.fromkeys(
-            record.strategy.attack_tickers + record.strategy.defense_tickers + ("QQQ",)
+            record.strategy.attack_tickers + record.strategy.defense_tickers
+            + ((record.strategy.cash_replacement_ticker,) if record.strategy.cash_replacement_ticker else ())
+            + ("QQQ",)
         ))
         cached_download_yahoo_prices(
             domestic_symbols(execution_us), warmup, pd.Timestamp(end_date),

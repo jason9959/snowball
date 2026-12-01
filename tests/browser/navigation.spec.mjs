@@ -78,6 +78,16 @@ test('unknown Functions feature shows a controlled empty state', async ({ page }
   await expect(page.getByText('알 수 없는 기능입니다.', { exact: true })).toBeVisible();
 });
 
+test('Snowball 1 exposes BIL cash replacement for defense cash switch', async ({ page }) => {
+  await page.goto('/backtest', { waitUntil: 'domcontentloaded' });
+  await page.getByText('전략 조건 편집', { exact: true }).click();
+  const defenseMode = page.getByLabel('선택 방식').nth(1);
+  await defenseMode.click();
+  await page.getByRole('option', { name: '상대 & 절대 모멘텀 + 현금 스위치', exact: true }).click();
+  await expect(page.getByText('투자자산과 동일 모멘텀 사용', { exact: true })).toBeVisible();
+  await expect(page.getByText('현금을 BIL로 대체', { exact: true })).toBeVisible();
+});
+
 test.describe('offline calculation and result lifecycle', () => {
   test.skip(Boolean(process.env.SMOKE_BASE_URL), 'fixed fixtures are available on the local test server only');
 

@@ -1,5 +1,6 @@
 import datetime as dt
 import unittest
+from dataclasses import replace
 
 from snowball.presets import PRESETS, get_preset
 
@@ -63,6 +64,13 @@ class PresetTests(unittest.TestCase):
     def test_unknown_preset_is_actionable_value_error(self):
         with self.assertRaisesRegex(ValueError, "알 수 없는 프리셋"):
             get_preset("없는 전략")
+
+    def test_cash_replacement_is_included_in_price_symbols_and_engine_config(self):
+        source = get_preset("2. 집중투자 공격형")
+        preset = replace(source, cash_replacement_ticker="BIL")
+        self.assertIn("BIL", preset.symbols)
+        config = preset.engine_config(dt.date(2010, 1, 1), dt.date(2019, 12, 31))
+        self.assertEqual(config["cash_replacement_ticker"], "BIL")
 
 
 if __name__ == "__main__":

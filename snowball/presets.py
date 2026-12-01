@@ -105,7 +105,12 @@ class PortfolioPreset:
 
     @property
     def symbols(self) -> tuple[str, ...]:
-        return tuple(dict.fromkeys(self.attack_tickers + self.defense_tickers + self.canary_tickers))
+        replacement = (
+            (self.cash_replacement_ticker,) if self.cash_replacement_ticker else ()
+        )
+        return tuple(dict.fromkeys(
+            self.attack_tickers + self.defense_tickers + self.canary_tickers + replacement
+        ))
 
     def engine_config(
         self,

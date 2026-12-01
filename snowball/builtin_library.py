@@ -134,8 +134,10 @@ def run_builtin_backtest(
     if spec.domestic_execution:
         execution_us = tuple(dict.fromkeys(
             spec.primary.attack_tickers + spec.primary.defense_tickers
+            + ((spec.primary.cash_replacement_ticker,) if spec.primary.cash_replacement_ticker else ())
             + (() if spec.secondary is None else (
                 spec.secondary.attack_tickers + spec.secondary.defense_tickers
+                + ((spec.secondary.cash_replacement_ticker,) if spec.secondary.cash_replacement_ticker else ())
             ))
             + ("QQQ",)
         ))
@@ -217,7 +219,9 @@ def run_user_backtest(
         return result, signal_bundle
 
     execution_us = tuple(dict.fromkeys(
-        record.strategy.attack_tickers + record.strategy.defense_tickers + ("QQQ",)
+        record.strategy.attack_tickers + record.strategy.defense_tickers
+        + ((record.strategy.cash_replacement_ticker,) if record.strategy.cash_replacement_ticker else ())
+        + ("QQQ",)
     ))
     execution_bundle = price_loader(
         domestic_symbols(execution_us), warmup, pd.Timestamp(end_date),
@@ -283,7 +287,9 @@ def run_mixed_backtest(
 
     execution_us = tuple(dict.fromkeys(
         first.strategy.attack_tickers + first.strategy.defense_tickers
+        + ((first.strategy.cash_replacement_ticker,) if first.strategy.cash_replacement_ticker else ())
         + second.strategy.attack_tickers + second.strategy.defense_tickers
+        + ((second.strategy.cash_replacement_ticker,) if second.strategy.cash_replacement_ticker else ())
         + ("QQQ",)
     ))
     execution_bundle = price_loader(

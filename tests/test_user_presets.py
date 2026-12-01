@@ -20,6 +20,17 @@ class UserPresetTests(unittest.TestCase):
         ]
         self.assertEqual(import_user_presets(export_user_presets(records)), records)
 
+    def test_cash_replacement_round_trip(self):
+        source = replace(
+            PRESETS["2. 집중투자 공격형"],
+            name="현금 BIL 대체 전략",
+            cash_replacement_ticker="BIL",
+        )
+        records = [UserPreset("현금 BIL 대체 전략", source)]
+        restored = import_user_presets(export_user_presets(records))
+        self.assertEqual(restored, records)
+        self.assertEqual(restored[0].strategy.cash_replacement_ticker, "BIL")
+
     def test_rejects_foreign_or_duplicate_json(self):
         with self.assertRaisesRegex(ValueError, "Snowball"):
             import_user_presets(b'{"hello": "world"}')

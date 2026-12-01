@@ -85,9 +85,27 @@ class _StrategyEditor:
                 self.defense_count = ui.number(
                     "선택자산 수", value=self.base.defense_select_count, min=1, step=1,
                 ).props("outlined").classes("control-grow")
-            self.defense_same = ui.checkbox(
-                "투자자산과 동일 모멘텀 사용", value=self.base.defense_same_momentum,
+            with ui.row().classes("editor-fields w-full items-center"):
+                self.defense_same = ui.checkbox(
+                    "투자자산과 동일 모멘텀 사용", value=self.base.defense_same_momentum,
+                )
+                self.cash_replacement = ui.checkbox(
+                    "현금을 BIL로 대체",
+                    value=self.base.cash_replacement_ticker == "BIL",
+                )
+                self.cash_replacement.tooltip(
+                    "현금 스위치로 발생한 현금 비중을 BIL 가격 흐름으로 운용합니다."
+                )
+
+            def update_cash_replacement_visibility() -> None:
+                self.cash_replacement.set_visibility(
+                    self.defense_mode.value == "상대 & 절대 모멘텀 + 현금 스위치"
+                )
+
+            self.defense_mode.on_value_change(
+                lambda _: update_cash_replacement_visibility()
             )
+            update_cash_replacement_visibility()
             self.defense_kind, self.defense_months, self.defense_score = self._momentum(
                 "방어 모멘텀", self.base.defense_relative,
             )
@@ -187,6 +205,12 @@ class _StrategyEditor:
             defense_select_count=min(int(self.defense_count.value or 1), len(defenses)),
             defense_relative=defense_momentum, defense_absolute=defense_momentum,
             defense_same_momentum=bool(self.defense_same.value),
+            cash_replacement_ticker=(
+                "BIL" if (
+                    self.defense_mode.value == "상대 & 절대 모멘텀 + 현금 스위치"
+                    and self.cash_replacement.value
+                ) else None
+            ),
             weight_mode=str(self.weight_mode.value),
             fixed_defense_weight=float(self.fixed_defense.value or 0) / 100,
             negative_threshold=min(int(self.negative_threshold.value or 1), len(attacks)),
